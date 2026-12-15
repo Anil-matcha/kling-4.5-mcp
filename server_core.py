@@ -177,12 +177,12 @@ TOOLS: list[dict[str, Any]] = [
     ),
     _tool(
         "kling_45_image_to_video",
-        "Animate a start frame, an end frame or both into a 3-45 second video with Kling 4.5 Preview. "
-        "In the prompt, @image_1 is the start frame and @image_2 the end frame. Provide at least one image.",
+        "Animate a start frame, with an optional end frame, into a 3-45 second video with Kling 4.5 Preview. "
+        "In the prompt, @image_1 is the start frame and @image_2 the end frame. start_image_url is required.",
         {
             "prompt": _string("Optional motion and scene direction."),
             "start_image_url": _string("Public URL of the first frame.", uri=True),
-            "end_image_url": _string("Public URL of the last frame.", uri=True),
+            "end_image_url": _string("Optional public URL of the last frame.", uri=True),
             **_kling_45_common(aspect_ratios=None),
         },
         [],
@@ -309,8 +309,8 @@ def build_request(tool_name: str, arguments: dict[str, Any]) -> tuple[str, dict[
             raise ValueError("Provide at least one reference image or reference video")
 
     if tool_name == "kling_45_image_to_video":
-        if not arguments.get("start_image_url") and not arguments.get("end_image_url"):
-            raise ValueError("Provide start_image_url, end_image_url or both")
+        if not arguments.get("start_image_url"):
+            raise ValueError("start_image_url is required (end_image_url is optional)")
 
     payload = {k: v for k, v in arguments.items() if v is not None}
     if "prompt" in payload:

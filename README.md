@@ -16,7 +16,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude Desktop, Curso
 | Tool | What it does | Muapi endpoint |
 | --- | --- | --- |
 | `kling_45_text_to_video` | Text prompt to video, 3-45 s, 1080p or 480p draft | `kling-4.5-text-to-video` |
-| `kling_45_image_to_video` | Animate a start frame, an end frame or both (`start_image_url`, `end_image_url`; at least one) | `kling-4.5-image-to-video` |
+| `kling_45_image_to_video` | Animate a start frame, with an optional end frame (`start_image_url` required, `end_image_url` optional) | `kling-4.5-image-to-video` |
 | `kling_45_draft_to_video` | Convert a completed 480p draft (`request_id`) to 1080p within 14 days | `kling-4.5-draft-to-video` |
 | `kling_text_to_video` | Kling 4.0 text prompt to video | `kling-4.0-text-to-video` |
 | `kling_keyframe_to_video` | Kling 4.0: animate a first frame; optional `keyframe_urls` and `last_image` | `kling-4.0-keyframe-to-video` |
