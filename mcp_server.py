@@ -177,7 +177,7 @@ async def get_resource(tool_name: str) -> dict[str, Any]:
 async def cursor_capabilities() -> dict[str, Any]:
     return {
         "name": "Kling Video Generator",
-        "description": "Kling video workflows via Muapi (Kling 4.0 live; Kling 4.5 preview, not yet on Muapi).",
+        "description": "Kling video workflows via Muapi (Kling 4.5 Preview and Kling 4.0 live).",
         "capabilities": {
             "canGenerate": ["video"],
             "supportsAsync": True,

@@ -1,8 +1,8 @@
 """Kling MCP catalog and Muapi client.
 
-Works today against the live Kling 4.0 endpoints on Muapi. The model slug
-prefix is configurable with KLING_MODEL (default "kling-4.0"). Kling 4.5
-is in early access at Kling AI and Muapi has no Kling 4.5 endpoint; nothing here assumes one.
+Exposes the live Kling 4.5 Preview endpoints on Muapi (kling_45_* tools: text, image and draft to
+video) and the Kling 4.0 endpoints (kling_* tools). The Kling 4.0 slug prefix is configurable with
+KLING_MODEL (default "kling-4.0"); the kling_45_* tools always use the kling-4.5-* endpoints.
 """
 
 from __future__ import annotations
@@ -81,6 +81,39 @@ def _common(*, aspect_ratios: list[str] | None) -> dict[str, Any]:
     return props
 
 
+KLING_45_ASPECT_RATIOS = ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+KLING_45_RESOLUTIONS = ["480p", "1080p"]
+KLING_45_MIN_DURATION = 3
+KLING_45_MAX_DURATION = 45
+
+
+def _kling_45_common(*, aspect_ratios: list[str] | None) -> dict[str, Any]:
+    props: dict[str, Any] = {
+        "duration": {
+            "type": "integer",
+            "description": f"Output duration in whole seconds ({KLING_45_MIN_DURATION}-{KLING_45_MAX_DURATION}).",
+            "default": 10,
+            "minimum": KLING_45_MIN_DURATION,
+            "maximum": KLING_45_MAX_DURATION,
+        },
+        "resolution": {
+            "type": "string",
+            "description": "1080p ($0.246/s) or 480p Draft Mode ($0.066/s). A completed 480p draft can be "
+            "converted to 1080p within 14 days with kling_45_draft_to_video.",
+            "enum": KLING_45_RESOLUTIONS,
+            "default": "1080p",
+        },
+    }
+    if aspect_ratios:
+        props["aspect_ratio"] = {
+            "type": "string",
+            "description": "Output frame aspect ratio. auto lets the model infer it from the prompt.",
+            "enum": aspect_ratios,
+            "default": "16:9",
+        }
+    return props
+
+
 def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {
         "name": name,
@@ -137,6 +170,32 @@ TOOLS: list[dict[str, Any]] = [
         ["prompt"],
     ),
     _tool(
+        "kling_45_text_to_video",
+        "Generate a 3-45 second video from a text prompt with Kling 4.5 Preview (1080p, or 480p Draft Mode).",
+        {"prompt": _string("Describe the video to generate."), **_kling_45_common(aspect_ratios=KLING_45_ASPECT_RATIOS)},
+        ["prompt"],
+    ),
+    _tool(
+        "kling_45_image_to_video",
+        "Animate a start frame, an end frame or both into a 3-45 second video with Kling 4.5 Preview. "
+        "In the prompt, @image_1 is the start frame and @image_2 the end frame. Provide at least one image.",
+        {
+            "prompt": _string("Optional motion and scene direction."),
+            "start_image_url": _string("Public URL of the first frame.", uri=True),
+            "end_image_url": _string("Public URL of the last frame.", uri=True),
+            **_kling_45_common(aspect_ratios=None),
+        },
+        [],
+    ),
+    _tool(
+        "kling_45_draft_to_video",
+        "Convert a completed 480p Kling 4.5 draft (the request_id of a kling_45_text_to_video or "
+        "kling_45_image_to_video call made with resolution 480p) into the final 1080p video. "
+        "The draft must be from your account and under 14 days old. Billed at $0.246 per second.",
+        {"request_id": _string("The request_id of the completed 480p draft.")},
+        ["request_id"],
+    ),
+    _tool(
         "kling_get_result",
         "Get the status and output of a submitted Kling request. Call again with the same request_id "
         "while status is queued or processing, or set wait_until_done to poll until a terminal status.",
@@ -161,7 +220,17 @@ ROUTE_SUFFIX = {
 }
 
 
+# Kling 4.5 Preview tools use fixed endpoints (not affected by KLING_MODEL)
+FIXED_ENDPOINTS = {
+    "kling_45_text_to_video": "kling-4.5-text-to-video",
+    "kling_45_image_to_video": "kling-4.5-image-to-video",
+    "kling_45_draft_to_video": "kling-4.5-draft-to-video",
+}
+
+
 def endpoint_for(tool_name: str) -> str:
+    if tool_name in FIXED_ENDPOINTS:
+        return FIXED_ENDPOINTS[tool_name]
     return f"{model_prefix()}-{ROUTE_SUFFIX[tool_name]}"
 
 
@@ -216,7 +285,7 @@ def build_request(tool_name: str, arguments: dict[str, Any]) -> tuple[str, dict[
     """Validate arguments and map a generation tool to its Muapi endpoint slug."""
     if tool_name not in TOOL_BY_NAME:
         raise ValueError(f"Unknown tool: {tool_name}")
-    if tool_name not in ROUTE_SUFFIX:
+    if tool_name not in ROUTE_SUFFIX and tool_name not in FIXED_ENDPOINTS:
         raise ValueError(f"{tool_name} is not a generation tool")
     if not isinstance(arguments, dict):
         raise ValueError("arguments must be an object")
@@ -238,6 +307,10 @@ def build_request(tool_name: str, arguments: dict[str, Any]) -> tuple[str, dict[
     if tool_name == "kling_reference_to_video":
         if not arguments.get("images_list") and not arguments.get("videos_list"):
             raise ValueError("Provide at least one reference image or reference video")
+
+    if tool_name == "kling_45_image_to_video":
+        if not arguments.get("start_image_url") and not arguments.get("end_image_url"):
+            raise ValueError("Provide start_image_url, end_image_url or both")
 
     payload = {k: v for k, v in arguments.items() if v is not None}
     if "prompt" in payload:

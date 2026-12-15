@@ -11,9 +11,31 @@ class KlingCatalogTests(unittest.TestCase):
         names = {t["name"] for t in TOOLS}
         self.assertEqual(
             names,
-            {"kling_text_to_video", "kling_keyframe_to_video", "kling_reference_to_video", "kling_get_result"},
+            {
+                "kling_text_to_video", "kling_keyframe_to_video", "kling_reference_to_video", "kling_get_result",
+                "kling_45_text_to_video", "kling_45_image_to_video", "kling_45_draft_to_video",
+            },
         )
-        self.assertFalse(any("5" in n for n in names))
+
+    def test_kling_45_routes_ignore_model_env(self):
+        with mock.patch.dict(os.environ, {"KLING_MODEL": "kling-4.0-flash"}):
+            e, p = build_request("kling_45_text_to_video", {"prompt": " x ", "duration": 45, "resolution": "480p", "aspect_ratio": "auto"})
+            self.assertEqual(e, "kling-4.5-text-to-video")
+            self.assertEqual(p, {"prompt": "x", "duration": 45, "resolution": "480p", "aspect_ratio": "auto"})
+            e, p = build_request("kling_45_image_to_video", {"start_image_url": "https://i.test/a.jpg"})
+            self.assertEqual((e, p), ("kling-4.5-image-to-video", {"start_image_url": "https://i.test/a.jpg"}))
+            e, p = build_request("kling_45_draft_to_video", {"request_id": "abc"})
+            self.assertEqual((e, p), ("kling-4.5-draft-to-video", {"request_id": "abc"}))
+
+    def test_kling_45_validation(self):
+        with self.assertRaises(ValueError):
+            build_request("kling_45_image_to_video", {"prompt": "x"})
+        with self.assertRaises(ValueError):
+            build_request("kling_45_text_to_video", {"prompt": "x", "duration": 46})
+        with self.assertRaises(ValueError):
+            build_request("kling_45_text_to_video", {"prompt": "x", "resolution": "720p"})
+        with self.assertRaises(ValueError):
+            build_request("kling_45_draft_to_video", {})
 
     def test_default_routes_are_kling_4(self):
         with mock.patch.dict(os.environ, {}, clear=False):
